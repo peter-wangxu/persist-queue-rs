@@ -1,5 +1,7 @@
 # persist-queue
 
+[![CI](https://github.com/peter-wangxu/persist-queue-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/peter-wangxu/persist-queue-rs/actions/workflows/ci.yml)
+
 A thread-safe, disk-persistent queue for Rust — a faithful port of the Python
 [`persist-queue`](https://github.com/peter-wangxu/persist-queue) library.
 
@@ -238,6 +240,15 @@ cargo test --all-features
 The MySQL tests need a server; point them at one with
 `PERSIST_QUEUE_MYSQL_URL=mysql://user:pass@host:3306/db` (they are skipped
 otherwise).
+
+CI (`.github/workflows/ci.yml`) runs on every push and pull request:
+
+| Job         | What it does                                                                 |
+|-------------|------------------------------------------------------------------------------|
+| `lint`      | `rustfmt --check`, `clippy -D warnings` (with and without default features), `rustdoc -D warnings` |
+| `features`  | builds 7 feature combinations, including `--no-default-features`             |
+| `test`      | tests, doc tests and examples on stable, beta and nightly, against a MySQL 8.0 service (nightly is allowed to fail) |
+| `coverage`  | `cargo llvm-cov`, uploaded to Codecov                                        |
 
 ## License
 
