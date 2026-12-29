@@ -29,6 +29,15 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
 
+  msrv:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.89
+      - uses: Swatinem/rust-cache@v2
+      - name: Check the declared minimum supported Rust version
+        run: cargo check --all-features --all-targets
+
   features:
     runs-on: ubuntu-24.04
     strategy:

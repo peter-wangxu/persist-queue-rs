@@ -34,6 +34,8 @@ serializer that exists in both languages: `json`, `msgpack` or `cbor`).
 persist-queue = "1.1"            # default: sqlite + bincode
 ```
 
+Requires Rust 1.89 or later (checked by the `msrv` CI job).
+
 Feature flags:
 
 | Feature   | Enables                                                     |
@@ -246,6 +248,7 @@ CI (`.github/workflows/ci.yml`) runs on every push and pull request:
 | Job         | What it does                                                                 |
 |-------------|------------------------------------------------------------------------------|
 | `lint`      | `rustfmt --check`, `clippy -D warnings` (with and without default features), `rustdoc -D warnings` |
+| `msrv`      | `cargo check --all-features` on Rust 1.89, the declared minimum version |
 | `features`  | builds 7 feature combinations, including `--no-default-features`             |
 | `test`      | tests, doc tests and examples on stable, beta and nightly, against a MySQL 8.0 service (nightly is allowed to fail) |
 | `coverage`  | `cargo llvm-cov`, uploaded to Codecov                                        |
