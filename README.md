@@ -31,7 +31,7 @@ serializer that exists in both languages: `json`, `msgpack` or `cbor`).
 
 ```toml
 [dependencies]
-persist-queue = "1.1"            # default: sqlite + bincode
+persist-queue = "0.1"            # default: sqlite + bincode
 ```
 
 Requires Rust 1.89 or later (checked by the `msrv` CI job).
