@@ -8,7 +8,7 @@ license = "BSD-3-Clause"
 repository = "https://github.com/peter-wangxu/persist-queue-rs"
 documentation = "https://docs.rs/persist-queue"
 readme = "README.md"
-keywords = ["queue", "persistent", "sqlite", "disk", "priority-queue", "ack"]
+keywords = ["queue", "persistent", "sqlite", "priority-queue", "ack"]
 categories = ["database-implementations", "concurrency", "data-structures"]
 
 [dependencies]
