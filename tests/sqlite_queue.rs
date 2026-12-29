@@ -9,9 +9,7 @@ use std::thread;
 use std::time::Duration;
 
 use persist_queue::serializers::Json;
-use persist_queue::{
-    Error, FILOSQLiteQueue, PriorityQueue, PDict, RawItem, SQLiteQueue, UniqueQ,
-};
+use persist_queue::{Error, FILOSQLiteQueue, PDict, PriorityQueue, RawItem, SQLiteQueue, UniqueQ};
 
 /// Generates the Python `SQLite3QueueTest` battery for one queue type, run
 /// with `auto_commit=true` and `auto_commit=false`.
@@ -417,22 +415,40 @@ fn unique_queue_dictionary_dedup_across_serializers() {
     via_hash.insert("first", 1);
     let _: BTreeMap<&str, i32> = via_hash.into_iter().collect();
 
-    let q = UniqueQ::builder(":memory:").serializer(Bincode).build().unwrap();
+    let q = UniqueQ::builder(":memory:")
+        .serializer(Bincode)
+        .build()
+        .unwrap();
     assert!(q.put(&item).unwrap().is_some());
     assert!(q.put(&same_keys_other_order).unwrap().is_none());
     assert_eq!(q.len(), 1);
-    assert_eq!(q.get::<BTreeMap<String, i32>>().unwrap(), BTreeMap::from([("first".to_string(), 1), ("second".to_string(), 2)]));
+    assert_eq!(
+        q.get::<BTreeMap<String, i32>>().unwrap(),
+        BTreeMap::from([("first".to_string(), 1), ("second".to_string(), 2)])
+    );
 
-    let q = UniqueQ::builder(":memory:").serializer(Json).build().unwrap();
+    let q = UniqueQ::builder(":memory:")
+        .serializer(Json)
+        .build()
+        .unwrap();
     assert!(q.put(&item).unwrap().is_some());
     assert!(q.put(&same_keys_other_order).unwrap().is_none());
-    assert_eq!(q.get::<BTreeMap<String, i32>>().unwrap(), BTreeMap::from([("first".to_string(), 1), ("second".to_string(), 2)]));
+    assert_eq!(
+        q.get::<BTreeMap<String, i32>>().unwrap(),
+        BTreeMap::from([("first".to_string(), 1), ("second".to_string(), 2)])
+    );
 
-    let q = UniqueQ::builder(":memory:").serializer(MsgPack).build().unwrap();
+    let q = UniqueQ::builder(":memory:")
+        .serializer(MsgPack)
+        .build()
+        .unwrap();
     assert!(q.put(&item).unwrap().is_some());
     assert!(q.put(&same_keys_other_order).unwrap().is_none());
 
-    let q = UniqueQ::builder(":memory:").serializer(Cbor).build().unwrap();
+    let q = UniqueQ::builder(":memory:")
+        .serializer(Cbor)
+        .build()
+        .unwrap();
     assert!(q.put(&item).unwrap().is_some());
     assert!(q.put(&same_keys_other_order).unwrap().is_none());
 }
@@ -514,12 +530,18 @@ fn priority_qsize_and_queue_snapshot() {
 #[test]
 fn priority_no_auto_commit_and_restart() {
     let tmp = tempfile::tempdir().unwrap();
-    let q = PriorityQueue::builder(tmp.path()).auto_commit(false).build().unwrap();
+    let q = PriorityQueue::builder(tmp.path())
+        .auto_commit(false)
+        .build()
+        .unwrap();
     q.put("a", 1).unwrap();
     q.put("b", 2).unwrap();
     assert_eq!(q.get::<String>().unwrap(), "a");
     drop(q);
-    let q = PriorityQueue::builder(tmp.path()).auto_commit(false).build().unwrap();
+    let q = PriorityQueue::builder(tmp.path())
+        .auto_commit(false)
+        .build()
+        .unwrap();
     // "a" was fetched but not task_done'd: it is delivered again.
     assert_eq!(q.len(), 2);
     assert_eq!(q.get::<String>().unwrap(), "a");
@@ -546,7 +568,10 @@ fn pdict_add_set_get_delete() {
     assert_eq!(pd.get::<String>("key_b").unwrap(), Some("value_b".into()));
     // overwrite
     pd.insert("key_a", &"value_aaaaaa").unwrap();
-    assert_eq!(pd.get::<String>("key_a").unwrap(), Some("value_aaaaaa".into()));
+    assert_eq!(
+        pd.get::<String>("key_a").unwrap(),
+        Some("value_aaaaaa".into())
+    );
     assert_eq!(pd.get::<String>("key_b").unwrap(), Some("value_b".into()));
     assert_eq!(pd.len().unwrap(), 2);
 
@@ -564,7 +589,10 @@ fn pdict_struct_values() {
     }
     let tmp = tempfile::tempdir().unwrap();
     let pd = PDict::new(tmp.path(), "cfg").unwrap();
-    let cfg = Cfg { retries: 3, name: "job".into() };
+    let cfg = Cfg {
+        retries: 3,
+        name: "job".into(),
+    };
     pd.insert("job", &cfg).unwrap();
     assert_eq!(pd.get::<Cfg>("job").unwrap(), Some(cfg));
     pd.insert("n", &42u8).unwrap();

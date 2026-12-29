@@ -3,8 +3,8 @@
 //! The same battery of tests is run against every built-in serializer, which
 //! mirrors the `@pytest.mark.parametrize("serializer", ...)` in Python.
 
-use std::io::Write;
 use rand::{Rng, SeedableRng};
+use std::io::Write;
 use std::sync::{Arc, Barrier};
 use std::thread;
 use std::time::Duration;
@@ -156,7 +156,6 @@ macro_rules! serializer_suite {
 
             #[test]
             fn multi_threaded() {
-
                 let tmp = tempfile::tempdir().unwrap();
                 let q = Arc::new(new_q(tmp.path()));
                 let consumer = {
@@ -211,10 +210,7 @@ macro_rules! serializer_suite {
                 q.put("var1").unwrap();
                 let _: String = q.get().unwrap();
                 q.task_done().unwrap();
-                assert!(matches!(
-                    q.task_done().unwrap_err(),
-                    Error::TaskDoneTooMany
-                ));
+                assert!(matches!(q.task_done().unwrap_err(), Error::TaskDoneTooMany));
             }
 
             #[test]
@@ -453,7 +449,10 @@ fn tempdir_on_other_filesystem_is_rejected() {
     // `/dev/null` is a different device than the temp dir on macOS/Linux.
     let tmp = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(tmp.path().join("q")).unwrap();
-    let err = match Queue::builder(tmp.path().join("q")).tempdir("/dev/null").build() {
+    let err = match Queue::builder(tmp.path().join("q"))
+        .tempdir("/dev/null")
+        .build()
+    {
         Err(e) => e,
         Ok(_) => panic!("tempdir on another filesystem must be rejected"),
     };

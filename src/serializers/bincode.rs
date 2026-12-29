@@ -8,9 +8,9 @@ use std::io::{BufRead, Write};
 
 use serde::Serialize;
 
-use super::{read_length_prefixed, write_length_prefixed, DeserializeOwned, Serializer};
 #[cfg(feature = "async")]
 use super::read_length_prefixed_async;
+use super::{read_length_prefixed, write_length_prefixed, DeserializeOwned, Serializer};
 use crate::error::{boxed, Error, Result};
 
 /// Bincode serializer with a 4-byte little-endian length prefix in stream
@@ -59,7 +59,10 @@ mod tests {
             a: u32,
             b: String,
         }
-        let p = P { a: 7, b: "x".into() };
+        let p = P {
+            a: 7,
+            b: "x".into(),
+        };
         let bytes = Bincode.dumps(&p).unwrap();
         assert_eq!(Bincode.loads::<P>(&bytes).unwrap(), p);
 

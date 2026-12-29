@@ -50,7 +50,12 @@ pub struct QueueInfo {
 
 impl QueueInfo {
     pub(crate) fn new(chunksize: u64) -> Self {
-        QueueInfo { chunksize, size: 0, tail: [0, 0, 0], head: [0, 0, 0] }
+        QueueInfo {
+            chunksize,
+            size: 0,
+            tail: [0, 0, 0],
+            head: [0, 0, 0],
+        }
     }
 }
 
@@ -279,7 +284,10 @@ impl<S: Serializer> Queue<S> {
             if remaining.is_zero() {
                 return Err(Error::Full);
             }
-            let (guard, _) = self.not_full.wait_timeout(inner, remaining).unwrap_or_else(poison);
+            let (guard, _) = self
+                .not_full
+                .wait_timeout(inner, remaining)
+                .unwrap_or_else(poison);
             inner = guard;
         }
         self.put_locked(&mut inner, item)
@@ -320,7 +328,10 @@ impl<S: Serializer> Queue<S> {
             if remaining.is_zero() {
                 return Err(Error::Empty);
             }
-            let (guard, _) = self.not_empty.wait_timeout(inner, remaining).unwrap_or_else(poison);
+            let (guard, _) = self
+                .not_empty
+                .wait_timeout(inner, remaining)
+                .unwrap_or_else(poison);
             inner = guard;
         }
         let item = self.get_locked(&mut inner)?;
@@ -464,7 +475,8 @@ impl<S: Serializer> Queue<S> {
             self.serializer.dump_to(&inner.info, &mut w)?;
             w.flush()?;
         }
-        tmp.persist(self.info_path()).map_err(|e| Error::Io(e.error))?;
+        tmp.persist(self.info_path())
+            .map_err(|e| Error::Io(e.error))?;
         self.clear_tail_files(inner)
     }
 
@@ -548,7 +560,9 @@ fn same_filesystem(a: &Path, b: &Path) -> Result<bool> {
         std::fs::canonicalize(p).ok().and_then(|c| {
             c.components().next().and_then(|c| match c {
                 std::path::Component::Prefix(prefix) => match prefix.kind() {
-                    Prefix::Disk(d) | Prefix::VerbatimDisk(d) => Some(PathBuf::from(format!("{}:", d as char))),
+                    Prefix::Disk(d) | Prefix::VerbatimDisk(d) => {
+                        Some(PathBuf::from(format!("{}:", d as char)))
+                    }
                     _ => None,
                 },
                 _ => None,

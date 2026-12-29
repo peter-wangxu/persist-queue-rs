@@ -21,7 +21,7 @@ use serde::Serialize;
 
 use crate::error::Result;
 use crate::serializers::{DefaultSerializer, DeserializeOwned, Serializer};
-use crate::sqlbase::{is_unique_violation, SqlCore, SQLiteBase};
+use crate::sqlbase::{is_unique_violation, SQLiteBase, SqlCore};
 
 /// Persistent string-keyed dictionary stored in a SQLite table.
 pub struct PDict<S: Serializer = DefaultSerializer> {
@@ -38,8 +38,15 @@ pub struct PDictBuilder<S: Serializer = DefaultSerializer> {
 
 impl<S: Serializer> PDictBuilder<S> {
     /// Start from `path` and the mandatory table suffix `name`.
-    pub fn with_serializer(path: impl Into<std::path::PathBuf>, name: &str, serializer: S) -> Result<Self> {
-        Ok(PDictBuilder { base: SQLiteBase::new(path).with_name(name)?, serializer })
+    pub fn with_serializer(
+        path: impl Into<std::path::PathBuf>,
+        name: &str,
+        serializer: S,
+    ) -> Result<Self> {
+        Ok(PDictBuilder {
+            base: SQLiteBase::new(path).with_name(name)?,
+            serializer,
+        })
     }
 
     /// Dedicate a second connection to writes (Python `multithreading=True`).
@@ -62,7 +69,10 @@ impl<S: Serializer> PDictBuilder<S> {
 
     /// Use a different serializer.
     pub fn serializer<S2: Serializer>(self, serializer: S2) -> PDictBuilder<S2> {
-        PDictBuilder { base: self.base, serializer }
+        PDictBuilder {
+            base: self.base,
+            serializer,
+        }
     }
 
     /// Open (or create) the database and the dictionary table.
@@ -78,14 +88,21 @@ impl PDict<DefaultSerializer> {
     }
 
     /// Start building a dictionary with the default serializer.
-    pub fn builder(path: impl Into<std::path::PathBuf>, name: &str) -> Result<PDictBuilder<DefaultSerializer>> {
+    pub fn builder(
+        path: impl Into<std::path::PathBuf>,
+        name: &str,
+    ) -> Result<PDictBuilder<DefaultSerializer>> {
         PDictBuilder::with_serializer(path, name, DefaultSerializer::default())
     }
 }
 
 impl<S: Serializer> PDict<S> {
     /// Open (or create) a dictionary with a custom serializer.
-    pub fn with_serializer(path: impl Into<std::path::PathBuf>, name: &str, serializer: S) -> Result<Self> {
+    pub fn with_serializer(
+        path: impl Into<std::path::PathBuf>,
+        name: &str,
+        serializer: S,
+    ) -> Result<Self> {
         PDictBuilder::with_serializer(path, name, serializer)?.build()
     }
 
@@ -106,7 +123,11 @@ impl<S: Serializer> PDict<S> {
         );
         // PDict is always auto_commit=True (Python hard-codes it).
         let base = base.with_auto_commit(true);
-        Ok(PDict { core: SqlCore::open(&base, &create)?, base, serializer })
+        Ok(PDict {
+            core: SqlCore::open(&base, &create)?,
+            base,
+            serializer,
+        })
     }
 
     /// Connection options (path, name, timeouts, …).
@@ -130,7 +151,10 @@ impl<S: Serializer> PDict<S> {
         let data = self.serializer.dumps(value)?;
         let conn = self.core.putter();
         let inserted = conn.execute(
-            &format!("INSERT INTO {} (key, data) VALUES (?, ?)", self.table_name()),
+            &format!(
+                "INSERT INTO {} (key, data) VALUES (?, ?)",
+                self.table_name()
+            ),
             params![key, data],
         );
         match inserted {
@@ -191,7 +215,11 @@ impl<S: Serializer> PDict<S> {
 
     /// Return the value stored under `key`, inserting `default` first when
     /// the key is missing (Python `pd.setdefault(key, default)`).
-    pub fn setdefault<T: Serialize + DeserializeOwned + Clone>(&self, key: &str, default: &T) -> Result<T> {
+    pub fn setdefault<T: Serialize + DeserializeOwned + Clone>(
+        &self,
+        key: &str,
+        default: &T,
+    ) -> Result<T> {
         let _action = self.core.action();
         match self.get(key)? {
             Some(v) => Ok(v),
@@ -217,13 +245,17 @@ impl<S: Serializer> PDict<S> {
 
     /// Delete every entry (Python `pd.clear()`).
     pub fn clear(&self) -> Result<()> {
-        self.core.putter().execute(&format!("DELETE FROM {}", self.table_name()), [])?;
+        self.core
+            .putter()
+            .execute(&format!("DELETE FROM {}", self.table_name()), [])?;
         Ok(())
     }
 
     /// Number of entries (Python `len(pd)`).
     pub fn len(&self) -> Result<u64> {
-        let n = self.core.count(&format!("SELECT COUNT(key) FROM {}", self.table_name()))?;
+        let n = self
+            .core
+            .count(&format!("SELECT COUNT(key) FROM {}", self.table_name()))?;
         Ok(n.max(0) as u64)
     }
 

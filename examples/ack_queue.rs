@@ -48,7 +48,13 @@ fn main() -> Result<(), persist_queue::Error> {
     let statuses: Vec<i64> = q.queue::<String>()?.iter().map(|r| r.status).collect();
     println!("after clear_acked_data: {statuses:?}");
     assert!(!statuses.contains(&AckStatus::AckFailed.as_i64()));
-    assert_eq!(statuses.iter().filter(|s| **s == AckStatus::Acked.as_i64()).count(), 1);
+    assert_eq!(
+        statuses
+            .iter()
+            .filter(|s| **s == AckStatus::Acked.as_i64())
+            .count(),
+        1
+    );
     std::fs::remove_dir_all(&dir).ok();
     Ok(())
 }

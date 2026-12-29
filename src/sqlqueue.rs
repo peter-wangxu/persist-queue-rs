@@ -24,8 +24,8 @@ use serde::Serialize;
 use crate::error::Result;
 use crate::serializers::{DefaultSerializer, DeserializeOwned, Serializer};
 use crate::sqlbase::{
-    is_unique_violation, now_timestamp, optional, Fifo, Filo, QueueEntry, RawItem, SqlCore,
-    SqlFlavor, SQLiteBase, Unique,
+    is_unique_violation, now_timestamp, optional, Fifo, Filo, QueueEntry, RawItem, SQLiteBase,
+    SqlCore, SqlFlavor, Unique,
 };
 
 /// A raw `(id, data, timestamp)` row as stored by every queue table.
@@ -68,7 +68,11 @@ pub type UniqueQBuilder<S = DefaultSerializer> = SqlQueueBuilder<S, Unique>;
 impl<S: Serializer, F: SqlFlavor> SqlQueueBuilder<S, F> {
     /// Start from `path` with the Python defaults and `serializer`.
     pub fn with_serializer(path: impl Into<std::path::PathBuf>, serializer: S) -> Self {
-        SqlQueueBuilder { base: SQLiteBase::new(path), serializer, _flavor: PhantomData }
+        SqlQueueBuilder {
+            base: SQLiteBase::new(path),
+            serializer,
+            _flavor: PhantomData,
+        }
     }
 
     /// Table-name suffix (Python `name='default'`).
@@ -103,7 +107,11 @@ impl<S: Serializer, F: SqlFlavor> SqlQueueBuilder<S, F> {
 
     /// Use a different serializer.
     pub fn serializer<S2: Serializer>(self, serializer: S2) -> SqlQueueBuilder<S2, F> {
-        SqlQueueBuilder { base: self.base, serializer, _flavor: PhantomData }
+        SqlQueueBuilder {
+            base: self.base,
+            serializer,
+            _flavor: PhantomData,
+        }
     }
 
     /// Open (or create) the database and the queue table.
@@ -139,9 +147,18 @@ impl<S: Serializer, F: SqlFlavor> SqlQueue<S, F> {
     }
 
     pub(crate) fn init(builder: SqlQueueBuilder<S, F>) -> Result<Self> {
-        let SqlQueueBuilder { base, serializer, _flavor } = builder;
+        let SqlQueueBuilder {
+            base,
+            serializer,
+            _flavor,
+        } = builder;
         let create = Self::create_sql_for(&base);
-        let queue = SqlQueue { core: SqlCore::open(&base, &create)?, base, serializer, _flavor };
+        let queue = SqlQueue {
+            core: SqlCore::open(&base, &create)?,
+            base,
+            serializer,
+            _flavor,
+        };
         if !queue.base.auto_commit() {
             // Python: `head = self._select(); self.cursor = head[0] - 1 if head else 0`
             let head = queue.select_head()?;
@@ -259,7 +276,9 @@ impl<S: Serializer, F: SqlFlavor> SqlQueue<S, F> {
     /// Replace the data of row `id` (Python `update(item, id=…)`).
     pub fn update<T: ?Sized + Serialize>(&self, id: i64, item: &T) -> Result<i64> {
         let data = self.serializer.dumps(item)?;
-        self.core.putter().execute(&self.update_sql(), params![data, id])?;
+        self.core
+            .putter()
+            .execute(&self.update_sql(), params![data, id])?;
         Ok(id)
     }
 
@@ -274,7 +293,9 @@ impl<S: Serializer, F: SqlFlavor> SqlQueue<S, F> {
     pub fn task_done(&self) -> Result<()> {
         if !self.core.auto_commit() {
             let cursor = self.core.cursor();
-            self.core.putter().execute(&self.delete_sql("<="), params![cursor])?;
+            self.core
+                .putter()
+                .execute(&self.delete_sql("<="), params![cursor])?;
         }
         Ok(())
     }
@@ -334,7 +355,11 @@ impl<S: Serializer, F: SqlFlavor> SqlQueue<S, F> {
     // ------------------------------------------------------------------
 
     fn to_raw<T: DeserializeOwned>(&self, row: Row) -> Result<RawItem<T>> {
-        Ok(RawItem { pqid: row.0, timestamp: row.2, data: self.serializer.loads(&row.1)? })
+        Ok(RawItem {
+            pqid: row.0,
+            timestamp: row.2,
+            data: self.serializer.loads(&row.1)?,
+        })
     }
 
     fn pop_row(&self, rowid: Option<i64>) -> Result<Option<Row>> {
@@ -343,7 +368,9 @@ impl<S: Serializer, F: SqlFlavor> SqlQueue<S, F> {
             let row = self.select(rowid)?;
             match row {
                 Some((id, data, ts)) => {
-                    self.core.putter().execute(&self.delete_sql("="), params![id])?;
+                    self.core
+                        .putter()
+                        .execute(&self.delete_sql("="), params![id])?;
                     self.core.add_total(-1);
                     Ok(Some((id, data, ts)))
                 }
@@ -399,22 +426,34 @@ impl<S: Serializer, F: SqlFlavor> SqlQueue<S, F> {
     }
 
     fn insert_sql(&self) -> String {
-        format!("INSERT INTO {} (data, timestamp) VALUES (?, ?)", self.table_name())
+        format!(
+            "INSERT INTO {} (data, timestamp) VALUES (?, ?)",
+            self.table_name()
+        )
     }
 
     fn select_head_sql(&self) -> String {
         let order = if F::REVERSE { "DESC" } else { "ASC" };
-        format!("SELECT _id, data, timestamp FROM {} ORDER BY _id {order} LIMIT 1", self.table_name())
+        format!(
+            "SELECT _id, data, timestamp FROM {} ORDER BY _id {order} LIMIT 1",
+            self.table_name()
+        )
     }
 
     fn select_by_id_sql(&self) -> String {
-        format!("SELECT _id, data, timestamp FROM {} WHERE _id = ?", self.table_name())
+        format!(
+            "SELECT _id, data, timestamp FROM {} WHERE _id = ?",
+            self.table_name()
+        )
     }
 
     fn select_after_sql(&self) -> String {
         // Inherited unchanged from the FIFO class in Python, so FILO queues
         // fall back to FIFO order when `auto_commit=false`.
-        format!("SELECT _id, data, timestamp FROM {} WHERE _id > ? ORDER BY _id ASC LIMIT 1", self.table_name())
+        format!(
+            "SELECT _id, data, timestamp FROM {} WHERE _id > ? ORDER BY _id ASC LIMIT 1",
+            self.table_name()
+        )
     }
 
     fn update_sql(&self) -> String {

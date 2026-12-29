@@ -34,21 +34,21 @@ use crate::error::{eof_as_corrupted, Result};
 #[cfg(feature = "async")]
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt};
 
+#[cfg(feature = "bincode")]
+mod bincode;
+#[cfg(feature = "cbor")]
+mod cbor;
 mod json;
 #[cfg(feature = "msgpack")]
 mod msgpack;
-#[cfg(feature = "cbor")]
-mod cbor;
-#[cfg(feature = "bincode")]
-mod bincode;
 
+#[cfg(feature = "bincode")]
+pub use bincode::Bincode;
+#[cfg(feature = "cbor")]
+pub use cbor::Cbor;
 pub use json::Json;
 #[cfg(feature = "msgpack")]
 pub use msgpack::MsgPack;
-#[cfg(feature = "cbor")]
-pub use cbor::Cbor;
-#[cfg(feature = "bincode")]
-pub use bincode::Bincode;
 
 /// Default serializer, the Rust counterpart of `persistqueue.serializers.pickle`.
 ///
@@ -141,7 +141,10 @@ pub fn read_line<R: BufRead>(r: &mut R) -> std::io::Result<Vec<u8>> {
     let mut buf = Vec::new();
     let n = r.read_until(b'\n', &mut buf)?;
     if n == 0 {
-        return Err(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "eof"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::UnexpectedEof,
+            "eof",
+        ));
     }
     if buf.last() == Some(&b'\n') {
         buf.pop();
@@ -155,7 +158,10 @@ pub async fn read_line_async<R: AsyncBufRead + Unpin>(r: &mut R) -> std::io::Res
     let mut buf = Vec::new();
     let n = r.read_until(b'\n', &mut buf).await?;
     if n == 0 {
-        return Err(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "eof"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::UnexpectedEof,
+            "eof",
+        ));
     }
     if buf.last() == Some(&b'\n') {
         buf.pop();

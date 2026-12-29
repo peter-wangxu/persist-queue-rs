@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use persist_queue::serializers::Json;
 use persist_queue::{
-    AsyncFILOSQLiteQueue, AsyncFIFOSQLiteQueue, AsyncQueue, AsyncSQLiteQueue, AsyncUniqueQ, Error,
+    AsyncFIFOSQLiteQueue, AsyncFILOSQLiteQueue, AsyncQueue, AsyncSQLiteQueue, AsyncUniqueQ, Error,
 };
 
 async fn new_q(dir: &std::path::Path) -> AsyncQueue {
@@ -52,20 +52,32 @@ async fn empty_queue_behavior() {
     let q = new_q(tmp.path()).await;
     assert!(q.try_get::<String>().await.unwrap_err().is_empty());
     let start = std::time::Instant::now();
-    assert!(q.get_timeout::<String>(Duration::from_millis(100)).await.unwrap_err().is_empty());
+    assert!(q
+        .get_timeout::<String>(Duration::from_millis(100))
+        .await
+        .unwrap_err()
+        .is_empty());
     assert!(start.elapsed() >= Duration::from_millis(100));
 }
 
 #[tokio::test]
 async fn maxsize_and_full_queue() {
     let tmp = tempfile::tempdir().unwrap();
-    let q = AsyncQueue::builder(tmp.path()).maxsize(2).build().await.unwrap();
+    let q = AsyncQueue::builder(tmp.path())
+        .maxsize(2)
+        .build()
+        .await
+        .unwrap();
     assert!(!q.is_full().await);
     q.put(&1).await.unwrap();
     q.put(&2).await.unwrap();
     assert!(q.is_full().await);
     assert!(q.try_put(&3).await.unwrap_err().is_full());
-    assert!(q.put_timeout(&3, Duration::from_millis(50)).await.unwrap_err().is_full());
+    assert!(q
+        .put_timeout(&3, Duration::from_millis(50))
+        .await
+        .unwrap_err()
+        .is_full());
     assert_eq!(q.get::<i32>().await.unwrap(), 1);
     q.put(&3).await.unwrap();
     assert_eq!(q.len().await, 2);
@@ -84,7 +96,13 @@ async fn full_without_maxsize() {
 #[tokio::test]
 async fn put_blocks_until_space() {
     let tmp = tempfile::tempdir().unwrap();
-    let q = Arc::new(AsyncQueue::builder(tmp.path()).maxsize(1).build().await.unwrap());
+    let q = Arc::new(
+        AsyncQueue::builder(tmp.path())
+            .maxsize(1)
+            .build()
+            .await
+            .unwrap(),
+    );
     q.put("a").await.unwrap();
     let producer = {
         let q = q.clone();
@@ -121,7 +139,11 @@ async fn task_done_and_join() {
 #[tokio::test]
 async fn chunk_rotation() {
     let tmp = tempfile::tempdir().unwrap();
-    let q = AsyncQueue::builder(tmp.path()).chunksize(10).build().await.unwrap();
+    let q = AsyncQueue::builder(tmp.path())
+        .chunksize(10)
+        .build()
+        .await
+        .unwrap();
     for i in 0..35 {
         q.put(&format!("var{i}")).await.unwrap();
     }
@@ -190,7 +212,10 @@ async fn concurrent_access() {
 async fn json_serializer_is_shared_with_sync_queue() {
     let tmp = tempfile::tempdir().unwrap();
     {
-        let q = AsyncQueue::builder_with(tmp.path(), Json).build().await.unwrap();
+        let q = AsyncQueue::builder_with(tmp.path(), Json)
+            .build()
+            .await
+            .unwrap();
         q.put("a").await.unwrap();
         q.put("b").await.unwrap();
     }
@@ -201,14 +226,22 @@ async fn json_serializer_is_shared_with_sync_queue() {
     q.task_done().unwrap();
     q.task_done().unwrap();
     drop(q);
-    let q = AsyncQueue::builder_with(tmp.path(), Json).build().await.unwrap();
+    let q = AsyncQueue::builder_with(tmp.path(), Json)
+        .build()
+        .await
+        .unwrap();
     assert!(q.is_empty().await);
 }
 
 #[tokio::test]
 async fn tempdir_on_other_filesystem_is_rejected() {
     let tmp = tempfile::tempdir().unwrap();
-    let err = AsyncQueue::builder(tmp.path()).tempdir("/dev/null").build().await.err().unwrap();
+    let err = AsyncQueue::builder(tmp.path())
+        .tempdir("/dev/null")
+        .build()
+        .await
+        .err()
+        .unwrap();
     assert!(matches!(err, Error::InvalidInput(_)));
 }
 
@@ -227,7 +260,9 @@ async fn close_then_use_fails() {
 #[tokio::test]
 async fn sql_basic_operations() {
     let tmp = tempfile::tempdir().unwrap();
-    let q = AsyncSQLiteQueue::new(tmp.path().join("a.db")).await.unwrap();
+    let q = AsyncSQLiteQueue::new(tmp.path().join("a.db"))
+        .await
+        .unwrap();
     assert!(q.is_empty().await.unwrap());
     let id1 = q.put("val1").await.unwrap().unwrap();
     let id2 = q.put("val2").await.unwrap().unwrap();
@@ -259,7 +294,9 @@ async fn sql_persists_across_reopen() {
 #[tokio::test]
 async fn sql_get_by_id_raw_update() {
     let tmp = tempfile::tempdir().unwrap();
-    let q = AsyncSQLiteQueue::new(tmp.path().join("b.db")).await.unwrap();
+    let q = AsyncSQLiteQueue::new(tmp.path().join("b.db"))
+        .await
+        .unwrap();
     q.put("val1").await.unwrap();
     let id = q.put("val2").await.unwrap().unwrap();
     q.put("val3").await.unwrap();
@@ -267,10 +304,20 @@ async fn sql_get_by_id_raw_update() {
     assert!(q.get_by_id::<String>(id).await.unwrap_err().is_empty());
     let raw = q.get_raw::<String>().await.unwrap();
     assert_eq!(raw.data, "val1");
-    q.update_raw(&persist_queue::RawItem { pqid: raw.pqid, timestamp: 0.0, data: "new".to_string() })
-        .await
-        .unwrap();
-    assert!(q.get_by_id::<String>(raw.pqid).await.unwrap_err().is_empty(), "raw was already removed");
+    q.update_raw(&persist_queue::RawItem {
+        pqid: raw.pqid,
+        timestamp: 0.0,
+        data: "new".to_string(),
+    })
+    .await
+    .unwrap();
+    assert!(
+        q.get_by_id::<String>(raw.pqid)
+            .await
+            .unwrap_err()
+            .is_empty(),
+        "raw was already removed"
+    );
     let id = q.put("x").await.unwrap().unwrap();
     q.update(id, &"y").await.unwrap();
     assert_eq!(q.get_by_id::<String>(id).await.unwrap(), "y");
@@ -279,9 +326,17 @@ async fn sql_get_by_id_raw_update() {
 #[tokio::test]
 async fn sql_timeout_and_wakeup() {
     let tmp = tempfile::tempdir().unwrap();
-    let q = Arc::new(AsyncSQLiteQueue::new(tmp.path().join("c.db")).await.unwrap());
+    let q = Arc::new(
+        AsyncSQLiteQueue::new(tmp.path().join("c.db"))
+            .await
+            .unwrap(),
+    );
     let start = std::time::Instant::now();
-    assert!(q.get_timeout::<String>(Duration::from_millis(100)).await.unwrap_err().is_empty());
+    assert!(q
+        .get_timeout::<String>(Duration::from_millis(100))
+        .await
+        .unwrap_err()
+        .is_empty());
     assert!(start.elapsed() >= Duration::from_millis(100));
     let producer = {
         let q = q.clone();
@@ -299,7 +354,11 @@ async fn sql_auto_commit_false() {
     let tmp = tempfile::tempdir().unwrap();
     let db = tmp.path().join("d.db");
     {
-        let q = AsyncSQLiteQueue::builder(&db).auto_commit(false).build().await.unwrap();
+        let q = AsyncSQLiteQueue::builder(&db)
+            .auto_commit(false)
+            .build()
+            .await
+            .unwrap();
         q.put("a").await.unwrap();
         q.put("b").await.unwrap();
         assert_eq!(q.get::<String>().await.unwrap(), "a");
@@ -308,19 +367,31 @@ async fn sql_auto_commit_false() {
         // Nothing was committed: closing the connection rolls the
         // transaction back, exactly like Python's aiosqlite connection.
     }
-    let q = AsyncSQLiteQueue::builder(&db).auto_commit(false).build().await.unwrap();
+    let q = AsyncSQLiteQueue::builder(&db)
+        .auto_commit(false)
+        .build()
+        .await
+        .unwrap();
     assert_eq!(q.len().await.unwrap(), 0);
     assert!(q.try_get::<String>().await.unwrap_err().is_empty());
 
     // With task_done the writes survive a reopen.
     let db = tmp.path().join("d2.db");
     {
-        let q = AsyncSQLiteQueue::builder(&db).auto_commit(false).build().await.unwrap();
+        let q = AsyncSQLiteQueue::builder(&db)
+            .auto_commit(false)
+            .build()
+            .await
+            .unwrap();
         q.put("a").await.unwrap();
         q.put("b").await.unwrap();
         q.task_done().await.unwrap();
     }
-    let q = AsyncSQLiteQueue::builder(&db).auto_commit(false).build().await.unwrap();
+    let q = AsyncSQLiteQueue::builder(&db)
+        .auto_commit(false)
+        .build()
+        .await
+        .unwrap();
     assert_eq!(q.len().await.unwrap(), 2);
     assert_eq!(q.get::<String>().await.unwrap(), "a");
 }
@@ -328,17 +399,23 @@ async fn sql_auto_commit_false() {
 #[tokio::test]
 async fn sql_filo_and_unique_flavors() {
     let tmp = tempfile::tempdir().unwrap();
-    let filo = AsyncFILOSQLiteQueue::new(tmp.path().join("filo.db")).await.unwrap();
+    let filo = AsyncFILOSQLiteQueue::new(tmp.path().join("filo.db"))
+        .await
+        .unwrap();
     filo.put("a").await.unwrap();
     filo.put("b").await.unwrap();
     assert_eq!(filo.get::<String>().await.unwrap(), "b");
 
-    let unique = AsyncUniqueQ::new(tmp.path().join("unique.db")).await.unwrap();
+    let unique = AsyncUniqueQ::new(tmp.path().join("unique.db"))
+        .await
+        .unwrap();
     assert!(unique.put(&"dup").await.unwrap().is_some());
     assert!(unique.put(&"dup").await.unwrap().is_none());
     assert_eq!(unique.len().await.unwrap(), 1);
 
-    let fifo = AsyncFIFOSQLiteQueue::new(tmp.path().join("fifo.db")).await.unwrap();
+    let fifo = AsyncFIFOSQLiteQueue::new(tmp.path().join("fifo.db"))
+        .await
+        .unwrap();
     fifo.put("a").await.unwrap();
     assert_eq!(fifo.get::<String>().await.unwrap(), "a");
 }
@@ -346,7 +423,11 @@ async fn sql_filo_and_unique_flavors() {
 #[tokio::test]
 async fn sql_producer_consumer() {
     let tmp = tempfile::tempdir().unwrap();
-    let q = Arc::new(AsyncSQLiteQueue::new(tmp.path().join("e.db")).await.unwrap());
+    let q = Arc::new(
+        AsyncSQLiteQueue::new(tmp.path().join("e.db"))
+            .await
+            .unwrap(),
+    );
     let consumer = {
         let q = q.clone();
         tokio::spawn(async move {

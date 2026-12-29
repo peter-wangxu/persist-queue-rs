@@ -34,7 +34,9 @@ use tokio::sync::{Mutex, Notify};
 
 use crate::error::{Error, Result};
 use crate::serializers::{DefaultSerializer, DeserializeOwned, Serializer};
-use crate::sqlbase::{is_unique_violation, now_timestamp, optional, Fifo, Filo, RawItem, SqlFlavor, Unique};
+use crate::sqlbase::{
+    is_unique_violation, now_timestamp, optional, Fifo, Filo, RawItem, SqlFlavor, Unique,
+};
 
 /// Asynchronous SQLite queue with the table layout selected by `F`.
 pub struct AsyncSqlQueue<S: Serializer = DefaultSerializer, F: SqlFlavor = Fifo> {
@@ -100,11 +102,16 @@ pub type AsyncUniqueQ<S = DefaultSerializer> = AsyncSqlQueue<S, Unique>;
 impl<S: Serializer, F: SqlFlavor> AsyncSqlQueue<S, F> {
     /// Open (or create) a queue with a custom serializer.
     pub async fn with_serializer(path: impl AsRef<Path>, serializer: S) -> Result<Self> {
-        AsyncSqlQueueBuilder::new(path.as_ref(), serializer).build().await
+        AsyncSqlQueueBuilder::new(path.as_ref(), serializer)
+            .build()
+            .await
     }
 
     /// Start building a queue that uses `serializer`.
-    pub fn builder_with(path: impl Into<std::path::PathBuf>, serializer: S) -> AsyncSqlQueueBuilder<S, F> {
+    pub fn builder_with(
+        path: impl Into<std::path::PathBuf>,
+        serializer: S,
+    ) -> AsyncSqlQueueBuilder<S, F> {
         AsyncSqlQueueBuilder::new(path, serializer)
     }
 
@@ -120,7 +127,8 @@ impl<S: Serializer, F: SqlFlavor> AsyncSqlQueue<S, F> {
             }
             Ok(conn)
         })
-        .await.map_err(join_err)??;
+        .await
+        .map_err(join_err)??;
         Ok(AsyncSqlQueue {
             conn: Arc::new(Mutex::new(conn)),
             serializer: cfg.serializer,
@@ -159,7 +167,8 @@ impl<S: Serializer, F: SqlFlavor> AsyncSqlQueue<S, F> {
                 Err(e) => Err(e.into()),
             }
         })
-        .await.map_err(join_err)??;
+        .await
+        .map_err(join_err)??;
         if id.is_some() {
             self.put_event.notify_waiters();
         }
@@ -192,7 +201,10 @@ impl<S: Serializer, F: SqlFlavor> AsyncSqlQueue<S, F> {
     }
 
     /// Like [`AsyncSqlQueue::get_timeout`] with `raw=True`.
-    pub async fn get_raw_timeout<T: DeserializeOwned>(&self, timeout: Duration) -> Result<RawItem<T>> {
+    pub async fn get_raw_timeout<T: DeserializeOwned>(
+        &self,
+        timeout: Duration,
+    ) -> Result<RawItem<T>> {
         Ok(self.get_inner(Some(timeout), None).await?.data)
     }
 
@@ -224,7 +236,8 @@ impl<S: Serializer, F: SqlFlavor> AsyncSqlQueue<S, F> {
             }
             Ok(())
         })
-        .await.map_err(join_err)??;
+        .await
+        .map_err(join_err)??;
         Ok(id)
     }
 
@@ -237,7 +250,10 @@ impl<S: Serializer, F: SqlFlavor> AsyncSqlQueue<S, F> {
     pub async fn task_done(&self) -> Result<()> {
         if !self.auto_commit {
             let conn = self.conn.clone();
-            tokio::task::spawn_blocking(move || -> Result<()> { conn.blocking_lock().execute_batch("COMMIT; BEGIN")?; Ok(()) })
+            tokio::task::spawn_blocking(move || -> Result<()> {
+                conn.blocking_lock().execute_batch("COMMIT; BEGIN")?;
+                Ok(())
+            })
             .await
             .map_err(join_err)??;
         }
@@ -251,7 +267,8 @@ impl<S: Serializer, F: SqlFlavor> AsyncSqlQueue<S, F> {
             let conn = conn.blocking_lock();
             Ok(conn.query_row(&count_sql::<F>(), [], |r| r.get(0))?)
         })
-        .await.map_err(join_err)??;
+        .await
+        .map_err(join_err)??;
         Ok(n.max(0) as u64)
     }
 
@@ -276,7 +293,11 @@ impl<S: Serializer, F: SqlFlavor> AsyncSqlQueue<S, F> {
         .await;
     }
 
-    async fn get_inner<T: DeserializeOwned>(&self, timeout: Option<Duration>, rowid: Option<i64>) -> Result<RawItem<T>> {
+    async fn get_inner<T: DeserializeOwned>(
+        &self,
+        timeout: Option<Duration>,
+        rowid: Option<i64>,
+    ) -> Result<RawItem<T>> {
         let deadline = timeout.map(|t| tokio::time::Instant::now() + t);
         loop {
             let row = self.pop_row(rowid).await?;
@@ -327,9 +348,14 @@ impl<S: Serializer, F: SqlFlavor> AsyncSqlQueue<S, F> {
             }
             Ok(row)
         })
-        .await.map_err(join_err)??;
+        .await
+        .map_err(join_err)??;
         match row {
-            Some((pqid, data, timestamp)) => Ok(Some(RawItem { pqid, timestamp, data: self.serializer.loads(&data)? })),
+            Some((pqid, data, timestamp)) => Ok(Some(RawItem {
+                pqid,
+                timestamp,
+                data: self.serializer.loads(&data)?,
+            })),
             None => Ok(None),
         }
     }
@@ -344,7 +370,9 @@ macro_rules! default_ctor {
             }
 
             /// Start building a queue with the default serializer.
-            pub fn builder(path: impl Into<std::path::PathBuf>) -> AsyncSqlQueueBuilder<DefaultSerializer, $flavor> {
+            pub fn builder(
+                path: impl Into<std::path::PathBuf>,
+            ) -> AsyncSqlQueueBuilder<DefaultSerializer, $flavor> {
                 AsyncSqlQueueBuilder::new(path, DefaultSerializer::default())
             }
         }
@@ -368,11 +396,17 @@ fn insert_sql<F: SqlFlavor>() -> String {
 
 fn select_head_sql<F: SqlFlavor>() -> String {
     let order = if F::REVERSE { "DESC" } else { "ASC" };
-    format!("SELECT _id, data, timestamp FROM {} ORDER BY _id {order} LIMIT 1", F::TABLE)
+    format!(
+        "SELECT _id, data, timestamp FROM {} ORDER BY _id {order} LIMIT 1",
+        F::TABLE
+    )
 }
 
 fn select_where_sql<F: SqlFlavor>() -> String {
-    format!("SELECT _id, data, timestamp FROM {} WHERE _id = ?", F::TABLE)
+    format!(
+        "SELECT _id, data, timestamp FROM {} WHERE _id = ?",
+        F::TABLE
+    )
 }
 
 fn update_sql<F: SqlFlavor>() -> String {

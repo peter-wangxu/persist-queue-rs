@@ -4,9 +4,9 @@ use std::io::{BufRead, Write};
 
 use serde::Serialize;
 
-use super::{read_length_prefixed, write_length_prefixed, DeserializeOwned, Serializer};
 #[cfg(feature = "async")]
 use super::read_length_prefixed_async;
+use super::{read_length_prefixed, write_length_prefixed, DeserializeOwned, Serializer};
 use crate::error::{boxed, Error, Result};
 
 /// CBOR serializer with a 4-byte little-endian length prefix in stream mode,

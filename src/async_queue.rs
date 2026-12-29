@@ -137,7 +137,9 @@ impl AsyncQueue<DefaultSerializer> {
 impl<S: Serializer> AsyncQueue<S> {
     /// Open (or create) a queue with a custom serializer and default options.
     pub async fn with_serializer(path: impl AsRef<Path>, serializer: S) -> Result<Self> {
-        AsyncQueueBuilder::new(path.as_ref(), serializer).build().await
+        AsyncQueueBuilder::new(path.as_ref(), serializer)
+            .build()
+            .await
     }
 
     /// Start building a queue that uses `serializer`.
@@ -172,8 +174,13 @@ impl<S: Serializer> AsyncQueue<S> {
         // Truncate garbage a crash may have left in the head file.
         let [hnum, _, hoffset] = st.info.head;
         let headfn = queue.qfile(hnum);
-        if tokio::fs::try_exists(&headfn).await? && hoffset < tokio::fs::metadata(&headfn).await?.len() {
-            let f = tokio::fs::OpenOptions::new().append(true).open(&headfn).await?;
+        if tokio::fs::try_exists(&headfn).await?
+            && hoffset < tokio::fs::metadata(&headfn).await?.len()
+        {
+            let f = tokio::fs::OpenOptions::new()
+                .append(true)
+                .open(&headfn)
+                .await?;
             f.set_len(hoffset).await?;
         }
         st.head = Some(queue.open_chunk(hnum, true).await?);
@@ -229,7 +236,11 @@ impl<S: Serializer> AsyncQueue<S> {
     }
 
     /// Put an item, giving up with [`Error::Full`] after `timeout`.
-    pub async fn put_timeout<T: ?Sized + Serialize>(&self, item: &T, timeout: Duration) -> Result<()> {
+    pub async fn put_timeout<T: ?Sized + Serialize>(
+        &self,
+        item: &T,
+        timeout: Duration,
+    ) -> Result<()> {
         let st = self.wait_for_capacity(Some(timeout)).await?;
         self.put_locked(st, item).await
     }
@@ -300,7 +311,10 @@ impl<S: Serializer> AsyncQueue<S> {
     // ------------------------------------------------------------------
 
     /// Lock the state, waiting until there is room for one more item.
-    async fn wait_for_capacity(&self, timeout: Option<Duration>) -> Result<tokio::sync::OwnedMutexGuard<State>> {
+    async fn wait_for_capacity(
+        &self,
+        timeout: Option<Duration>,
+    ) -> Result<tokio::sync::OwnedMutexGuard<State>> {
         let mut st = self.state.clone().lock_owned().await;
         let deadline = timeout.map(|t| tokio::time::Instant::now() + t);
         while self.maxsize > 0 && st.info.size >= self.maxsize {
@@ -331,7 +345,11 @@ impl<S: Serializer> AsyncQueue<S> {
         Ok(st)
     }
 
-    async fn put_locked<T: ?Sized + Serialize>(&self, mut st: tokio::sync::OwnedMutexGuard<State>, item: &T) -> Result<()> {
+    async fn put_locked<T: ?Sized + Serialize>(
+        &self,
+        mut st: tokio::sync::OwnedMutexGuard<State>,
+        item: &T,
+    ) -> Result<()> {
         let bytes = self.serializer.dumps(item)?;
         let chunksize = st.info.chunksize;
         let [mut hnum, mut hpos, _] = st.info.head;
@@ -342,7 +360,8 @@ impl<S: Serializer> AsyncQueue<S> {
             // write off-runtime keeps `put` cancellation-safe once it began.
             let mut std_head = head.try_clone().await?.into_std().await;
             let serializer = self.serializer.clone();
-            tokio::task::spawn_blocking(move || serializer.write_frame(&bytes, &mut std_head)).await
+            tokio::task::spawn_blocking(move || serializer.write_frame(&bytes, &mut std_head))
+                .await
                 .map_err(|e| Error::Corrupted(format!("blocking task failed: {e}")))??;
             head.flush().await?;
             hpos += 1;
@@ -353,7 +372,12 @@ impl<S: Serializer> AsyncQueue<S> {
                 *head = self.open_chunk(hnum, true).await?;
             }
         }
-        let offset = st.head.as_mut().ok_or(Error::NotOpen)?.stream_position().await?;
+        let offset = st
+            .head
+            .as_mut()
+            .ok_or(Error::NotOpen)?
+            .stream_position()
+            .await?;
         st.info.size += 1;
         st.info.head = [hnum, hpos, offset];
         self.save_info(&st).await?;

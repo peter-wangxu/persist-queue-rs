@@ -35,7 +35,10 @@ async fn main() -> Result<(), persist_queue::Error> {
     q.put("early").await?;
     assert_eq!(q.get_by_id::<String>(late_id).await?, "late");
     assert_eq!(q.get::<String>().await?, "early");
-    assert!(q.get_timeout::<String>(std::time::Duration::from_millis(50)).await.is_err());
+    assert!(q
+        .get_timeout::<String>(std::time::Duration::from_millis(50))
+        .await
+        .is_err());
     q.close().await;
 
     std::fs::remove_dir_all(&dir).ok();

@@ -14,14 +14,38 @@ fn main() -> Result<(), persist_queue::Error> {
 
     {
         let pd = PDict::new(&dir, "users")?;
-        pd.insert("alice", &User { name: "Alice".into(), logins: 1 })?;
-        pd.insert("bob", &User { name: "Bob".into(), logins: 7 })?;
-        pd.update([("carol", &User { name: "Carol".into(), logins: 0 })])?;
+        pd.insert(
+            "alice",
+            &User {
+                name: "Alice".into(),
+                logins: 1,
+            },
+        )?;
+        pd.insert(
+            "bob",
+            &User {
+                name: "Bob".into(),
+                logins: 7,
+            },
+        )?;
+        pd.update([(
+            "carol",
+            &User {
+                name: "Carol".into(),
+                logins: 0,
+            },
+        )])?;
         println!("keys = {:?}, len = {}", pd.keys()?, pd.len()?);
     }
     // Reopen: the data survived.
     let pd = PDict::new(&dir, "users")?;
-    let mut alice: User = pd.get_or("alice", User { name: String::new(), logins: 0 })?;
+    let mut alice: User = pd.get_or(
+        "alice",
+        User {
+            name: String::new(),
+            logins: 0,
+        },
+    )?;
     alice.logins += 1;
     pd.insert("alice", &alice)?;
     println!("alice = {:?}", pd.get::<User>("alice")?);

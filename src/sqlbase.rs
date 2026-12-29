@@ -3,7 +3,7 @@
 //! Python factors the SQL queues through an `SQLBase`/`SQLiteBase` class
 //! hierarchy where each subclass overrides `_TABLE_NAME` and `_SQL_*` class
 //! attributes. Rust has no inheritance, so the same shape is expressed with
-//! composition ([`SqlCore`] owns the connections and locks) plus a
+//! composition (`SqlCore` owns the connections and locks) plus a
 //! zero-sized [`SqlFlavor`] tag type per table layout.
 //!
 //! The SQL text, table names (`queue_<name>`, `filo_queue_<name>`, …),
@@ -196,7 +196,10 @@ impl SqlCore {
     /// Block until a `put` happens or `timeout` elapses.
     fn wait_put(&self, timeout: Duration) {
         let gen = self.put_gen.lock().unwrap_or_else(poison);
-        let (gen, _) = self.put_event.wait_timeout(gen, timeout).unwrap_or_else(poison);
+        let (gen, _) = self
+            .put_event
+            .wait_timeout(gen, timeout)
+            .unwrap_or_else(poison);
         drop(gen);
     }
 
@@ -425,7 +428,9 @@ mod tests {
     fn rejects_injectable_names() {
         assert!(SQLiteBase::new("/tmp/x").with_name("ok-name_1").is_ok());
         assert!(SQLiteBase::new("/tmp/x").with_name("bad`name").is_err());
-        assert!(SQLiteBase::new("/tmp/x").with_name("a; DROP TABLE t").is_err());
+        assert!(SQLiteBase::new("/tmp/x")
+            .with_name("a; DROP TABLE t")
+            .is_err());
         assert!(SQLiteBase::new("/tmp/x").with_name("").is_err());
     }
 }

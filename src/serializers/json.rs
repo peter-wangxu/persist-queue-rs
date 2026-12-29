@@ -6,9 +6,9 @@ use std::io::{BufRead, Write};
 use serde::Serialize;
 use serde_json::ser::Formatter;
 
-use super::{read_line, DeserializeOwned, Serializer};
 #[cfg(feature = "async")]
 use super::read_line_async;
+use super::{read_line, DeserializeOwned, Serializer};
 use crate::error::{boxed, Result};
 
 /// JSON serializer. Stream framing is one document per line, exactly like
@@ -25,7 +25,11 @@ pub struct Json;
 struct PythonFormatter;
 
 impl Formatter for PythonFormatter {
-    fn begin_array_value<W: ?Sized + Write>(&mut self, writer: &mut W, first: bool) -> std::io::Result<()> {
+    fn begin_array_value<W: ?Sized + Write>(
+        &mut self,
+        writer: &mut W,
+        first: bool,
+    ) -> std::io::Result<()> {
         if first {
             Ok(())
         } else {
@@ -33,7 +37,11 @@ impl Formatter for PythonFormatter {
         }
     }
 
-    fn begin_object_key<W: ?Sized + Write>(&mut self, writer: &mut W, first: bool) -> std::io::Result<()> {
+    fn begin_object_key<W: ?Sized + Write>(
+        &mut self,
+        writer: &mut W,
+        first: bool,
+    ) -> std::io::Result<()> {
         if first {
             Ok(())
         } else {
@@ -70,7 +78,11 @@ impl Formatter for PythonFormatter {
                         buf.push_str(&format!("\\u{:04x}", code));
                     } else {
                         let code = code - 0x10000;
-                        buf.push_str(&format!("\\u{:04x}\\u{:04x}", 0xD800 + (code >> 10), 0xDC00 + (code & 0x3FF)));
+                        buf.push_str(&format!(
+                            "\\u{:04x}\\u{:04x}",
+                            0xD800 + (code >> 10),
+                            0xDC00 + (code & 0x3FF)
+                        ));
                     }
                 }
             }
@@ -139,7 +151,8 @@ mod tests {
     fn matches_python_dumps_defaults() {
         // json.dumps({"chunksize": 100, "size": 2, "tail": [0, 0, 0], "head": [0, 2, 8]})
         // serde_json::Value sorts object keys, so compare against the sorted form.
-        let v = serde_json::json!({"chunksize": 100, "size": 2, "tail": [0, 0, 0], "head": [0, 2, 8]});
+        let v =
+            serde_json::json!({"chunksize": 100, "size": 2, "tail": [0, 0, 0], "head": [0, 2, 8]});
         assert_eq!(
             Json.dumps(&v).unwrap(),
             br#"{"chunksize": 100, "head": [0, 2, 8], "size": 2, "tail": [0, 0, 0]}"#
@@ -152,7 +165,12 @@ mod tests {
             tail: [u64; 3],
             head: [u64; 3],
         }
-        let info = Info { chunksize: 100, size: 2, tail: [0, 0, 0], head: [0, 2, 8] };
+        let info = Info {
+            chunksize: 100,
+            size: 2,
+            tail: [0, 0, 0],
+            head: [0, 2, 8],
+        };
         assert_eq!(
             Json.dumps(&info).unwrap(),
             br#"{"chunksize": 100, "size": 2, "tail": [0, 0, 0], "head": [0, 2, 8]}"#

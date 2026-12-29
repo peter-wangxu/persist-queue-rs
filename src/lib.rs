@@ -95,24 +95,24 @@ pub use pdict::{PDict, PDictBuilder};
 pub use priorityqueue::{PriorityQueue, PriorityQueueBuilder};
 #[cfg(feature = "sqlite")]
 pub use sqlackqueue::{
-    AckEntry, AckStatus, FIFOSQLiteAckQueue, FILOSQLiteAckQueue,
-    FILOSQLiteAckQueueBuilder, SqlAckQueue, SqlAckQueueBuilder, SQLiteAckQueue,
-    SQLiteAckQueueBuilder, UniqueAckQ, UniqueAckQBuilder,
+    AckEntry, AckStatus, FIFOSQLiteAckQueue, FILOSQLiteAckQueue, FILOSQLiteAckQueueBuilder,
+    SQLiteAckQueue, SQLiteAckQueueBuilder, SqlAckQueue, SqlAckQueueBuilder, UniqueAckQ,
+    UniqueAckQBuilder,
 };
 #[cfg(feature = "sqlite")]
-pub use sqlbase::{Fifo, Filo, PriorityEntry, QueueEntry, RawItem, SqlFlavor, SQLiteBase, Unique};
+pub use sqlbase::{Fifo, Filo, PriorityEntry, QueueEntry, RawItem, SQLiteBase, SqlFlavor, Unique};
 #[cfg(feature = "sqlite")]
 pub use sqlqueue::{
-    FIFOSQLiteQueue, FILOSQLiteQueue, FILOSQLiteQueueBuilder, SqlQueue,
-    SqlQueueBuilder, SQLiteQueue, SQLiteQueueBuilder, UniqueQ, UniqueQBuilder,
+    FIFOSQLiteQueue, FILOSQLiteQueue, FILOSQLiteQueueBuilder, SQLiteQueue, SQLiteQueueBuilder,
+    SqlQueue, SqlQueueBuilder, UniqueQ, UniqueQBuilder,
 };
 
 #[cfg(feature = "async")]
 pub use async_queue::{AsyncQueue, AsyncQueueBuilder};
 #[cfg(feature = "async")]
 pub use async_sqlqueue::{
-    AsyncFIFOSQLiteQueue, AsyncFILOSQLiteQueue, AsyncSqlQueue, AsyncSqlQueueBuilder, AsyncSQLiteQueue,
-    AsyncUniqueQ,
+    AsyncFIFOSQLiteQueue, AsyncFILOSQLiteQueue, AsyncSQLiteQueue, AsyncSqlQueue,
+    AsyncSqlQueueBuilder, AsyncUniqueQ,
 };
 
 #[cfg(feature = "mysql")]

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use persist_queue::serializers::Json;
 use persist_queue::{
-    AckStatus, Error, FILOSQLiteAckQueue, FIFOSQLiteAckQueue, RawItem, SQLiteAckQueue, UniqueAckQ,
+    AckStatus, Error, FIFOSQLiteAckQueue, FILOSQLiteAckQueue, RawItem, SQLiteAckQueue, UniqueAckQ,
 };
 
 macro_rules! ack_suite {
@@ -71,7 +71,11 @@ macro_rules! ack_suite {
                 let q = new_q(tmp.path());
                 assert_eq!(q.len(), 1000);
                 for i in 0..1000 {
-                    let expected = if $fifo { format!("var{i}") } else { format!("var{}", 999 - i) };
+                    let expected = if $fifo {
+                        format!("var{i}")
+                    } else {
+                        format!("var{}", 999 - i)
+                    };
                     let s: String = q.get().unwrap();
                     assert_eq!(s, expected);
                     q.ack_value(&s).unwrap();
@@ -267,7 +271,12 @@ macro_rules! ack_suite {
                 assert_eq!(q.acked_count().unwrap(), 2);
                 assert_eq!(q.unack_count().unwrap(), 1);
                 assert_eq!(q.len(), 1);
-                let mut ids: Vec<i64> = q.queue::<String>().unwrap().into_iter().map(|r| r.id).collect();
+                let mut ids: Vec<i64> = q
+                    .queue::<String>()
+                    .unwrap()
+                    .into_iter()
+                    .map(|r| r.id)
+                    .collect();
                 ids.sort();
                 let mut expected = vec![in_flight_id, ready_id];
                 expected.extend(acked_ids[3..].iter().copied());
@@ -303,7 +312,10 @@ macro_rules! ack_suite {
                     assert_eq!(q.ready_count().unwrap(), 0);
                 }
                 {
-                    let q = <$queue>::builder(tmp.path()).auto_resume(false).build().unwrap();
+                    let q = <$queue>::builder(tmp.path())
+                        .auto_resume(false)
+                        .build()
+                        .unwrap();
                     assert!(q.is_empty());
                     assert_eq!(q.len(), 0);
                     assert_eq!(q.unack_count().unwrap(), 1);
@@ -315,7 +327,10 @@ macro_rules! ack_suite {
                     assert_eq!(q.ready_count().unwrap(), 1);
                     assert_eq!(q.get::<String>().unwrap(), "val1");
                 }
-                let q = <$queue>::builder(tmp.path()).auto_resume(true).build().unwrap();
+                let q = <$queue>::builder(tmp.path())
+                    .auto_resume(true)
+                    .build()
+                    .unwrap();
                 assert!(!q.is_empty());
                 assert_eq!(q.len(), 1);
                 assert_eq!(q.unack_count().unwrap(), 0);
@@ -456,17 +471,32 @@ macro_rules! ack_suite {
             #[test]
             fn json_serializer_and_status_values() {
                 let tmp = tempfile::tempdir().unwrap();
-                let q = <$queue>::builder(tmp.path()).serializer(Json).build().unwrap();
+                let q = <$queue>::builder(tmp.path())
+                    .serializer(Json)
+                    .build()
+                    .unwrap();
                 q.put(&vec!["a", "b"]).unwrap();
                 let raw = q.get_raw::<Vec<String>>().unwrap();
                 assert_eq!(raw.data, vec!["a", "b"]);
-                assert_eq!(q.queue::<Vec<String>>().unwrap()[0].status, AckStatus::Unack.as_i64());
+                assert_eq!(
+                    q.queue::<Vec<String>>().unwrap()[0].status,
+                    AckStatus::Unack.as_i64()
+                );
                 q.ack_failed_raw(&raw).unwrap();
-                assert_eq!(q.queue::<Vec<String>>().unwrap()[0].status, AckStatus::AckFailed.as_i64());
+                assert_eq!(
+                    q.queue::<Vec<String>>().unwrap()[0].status,
+                    AckStatus::AckFailed.as_i64()
+                );
                 q.nack(raw.pqid).unwrap();
-                assert_eq!(q.queue::<Vec<String>>().unwrap()[0].status, AckStatus::Ready.as_i64());
+                assert_eq!(
+                    q.queue::<Vec<String>>().unwrap()[0].status,
+                    AckStatus::Ready.as_i64()
+                );
                 q.ack(raw.pqid).unwrap();
-                assert_eq!(q.queue::<Vec<String>>().unwrap()[0].status, AckStatus::Acked.as_i64());
+                assert_eq!(
+                    q.queue::<Vec<String>>().unwrap()[0].status,
+                    AckStatus::Acked.as_i64()
+                );
             }
 
             #[test]
@@ -474,7 +504,9 @@ macro_rules! ack_suite {
                 let tmp = tempfile::tempdir().unwrap();
                 let q = Arc::new(new_q(tmp.path()));
                 let start = std::time::Instant::now();
-                let err = q.get_timeout::<String>(Duration::from_millis(200)).unwrap_err();
+                let err = q
+                    .get_timeout::<String>(Duration::from_millis(200))
+                    .unwrap_err();
                 assert!(err.is_empty());
                 assert!(start.elapsed() >= Duration::from_millis(200));
                 let producer = {
@@ -558,7 +590,12 @@ fn raw_item_roundtrip_through_update() {
     let tmp = tempfile::tempdir().unwrap();
     let q = SQLiteAckQueue::new(tmp.path()).unwrap();
     let id = q.put("v1").unwrap().unwrap();
-    q.update_raw(&RawItem { pqid: id, timestamp: 0.0, data: "v2".to_string() }).unwrap();
+    q.update_raw(&RawItem {
+        pqid: id,
+        timestamp: 0.0,
+        data: "v2".to_string(),
+    })
+    .unwrap();
     assert_eq!(q.get_by_id::<String>(id).unwrap(), "v2");
     assert!(matches!(q.try_get::<String>().unwrap_err(), Error::Empty));
 }

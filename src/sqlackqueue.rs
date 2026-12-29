@@ -30,8 +30,8 @@ use serde::{Deserialize, Serialize};
 use crate::error::Result;
 use crate::serializers::{DefaultSerializer, DeserializeOwned, Serializer};
 use crate::sqlbase::{
-    is_unique_violation, now_timestamp, optional, Fifo, Filo, RawItem, SqlCore, SqlFlavor,
-    SQLiteBase, Unique,
+    is_unique_violation, now_timestamp, optional, Fifo, Filo, RawItem, SQLiteBase, SqlCore,
+    SqlFlavor, Unique,
 };
 
 type Row = (i64, Vec<u8>, f64);
@@ -185,7 +185,9 @@ impl<F: SqlFlavor> SqlAckQueue<DefaultSerializer, F> {
     }
 
     /// Start building a queue with the default serializer.
-    pub fn builder(path: impl Into<std::path::PathBuf>) -> SqlAckQueueBuilder<DefaultSerializer, F> {
+    pub fn builder(
+        path: impl Into<std::path::PathBuf>,
+    ) -> SqlAckQueueBuilder<DefaultSerializer, F> {
         SqlAckQueueBuilder::with_serializer(path, DefaultSerializer::default())
     }
 }
@@ -205,7 +207,12 @@ impl<S: Serializer, F: SqlFlavor> SqlAckQueue<S, F> {
     }
 
     pub(crate) fn init(builder: SqlAckQueueBuilder<S, F>) -> Result<Self> {
-        let SqlAckQueueBuilder { base, serializer, auto_resume, _flavor } = builder;
+        let SqlAckQueueBuilder {
+            base,
+            serializer,
+            auto_resume,
+            _flavor,
+        } = builder;
         let unique = if F::UNIQUE { ", UNIQUE (data)" } else { "" };
         let create = format!(
             "CREATE TABLE IF NOT EXISTS {} (_id INTEGER PRIMARY KEY AUTOINCREMENT, \
@@ -219,7 +226,8 @@ impl<S: Serializer, F: SqlFlavor> SqlAckQueue<S, F> {
             unack_cache: Mutex::new(HashMap::new()),
             _flavor,
         };
-        q.core.set_total(q.count_where("status < ?", AckStatus::Unack.as_i64())?);
+        q.core
+            .set_total(q.count_where("status < ?", AckStatus::Unack.as_i64())?);
         if auto_resume {
             q.resume_unack_tasks()?;
         }
@@ -259,7 +267,10 @@ impl<S: Serializer, F: SqlFlavor> SqlAckQueue<S, F> {
     /// Items available plus items fetched by this instance and not yet
     /// acked (Python `active_size`).
     pub fn active_size(&self) -> u64 {
-        let cache = self.unack_cache.lock().unwrap_or_else(crate::sqlbase::poison);
+        let cache = self
+            .unack_cache
+            .lock()
+            .unwrap_or_else(crate::sqlbase::poison);
         (self.core.total() + cache.len() as i64).max(0) as u64
     }
 
@@ -285,8 +296,14 @@ impl<S: Serializer, F: SqlFlavor> SqlAckQueue<S, F> {
 
     /// Re-queue every row that some process left in `unack`.
     pub fn resume_unack_tasks(&self) -> Result<()> {
-        let sql = format!("UPDATE {} SET status = ? WHERE status = ?", self.table_name());
-        self.core.putter().execute(&sql, params![AckStatus::Ready.as_i64(), AckStatus::Unack.as_i64()])?;
+        let sql = format!(
+            "UPDATE {} SET status = ? WHERE status = ?",
+            self.table_name()
+        );
+        self.core.putter().execute(
+            &sql,
+            params![AckStatus::Ready.as_i64(), AckStatus::Unack.as_i64()],
+        )?;
         self.core.set_total(self.available_count()?);
         Ok(())
     }
@@ -300,7 +317,10 @@ impl<S: Serializer, F: SqlFlavor> SqlAckQueue<S, F> {
             self.table_name()
         );
         let conn = self.core.putter();
-        match conn.execute(&sql, params![data, now_timestamp(), AckStatus::Inited.as_i64()]) {
+        match conn.execute(
+            &sql,
+            params![data, now_timestamp(), AckStatus::Inited.as_i64()],
+        ) {
             Ok(_) => {
                 let id = conn.last_insert_rowid();
                 drop(conn);
@@ -464,7 +484,11 @@ impl<S: Serializer, F: SqlFlavor> SqlAckQueue<S, F> {
         } else {
             String::new()
         };
-        let mut acked_to_delete = if max_delete > 0 { format!("LIMIT {max_delete}") } else { String::new() };
+        let mut acked_to_delete = if max_delete > 0 {
+            format!("LIMIT {max_delete}")
+        } else {
+            String::new()
+        };
         let acked_to_keep = if keep_latest > 0 {
             if acked_to_delete.is_empty() {
                 acked_to_delete = "LIMIT -1".to_string();
@@ -526,7 +550,11 @@ impl<S: Serializer, F: SqlFlavor> SqlAckQueue<S, F> {
     // ------------------------------------------------------------------
 
     fn to_raw<T: DeserializeOwned>(&self, row: Row) -> Result<RawItem<T>> {
-        Ok(RawItem { pqid: row.0, timestamp: row.2, data: self.serializer.loads(&row.1)? })
+        Ok(RawItem {
+            pqid: row.0,
+            timestamp: row.2,
+            data: self.serializer.loads(&row.1)?,
+        })
     }
 
     fn status_count(&self, status: AckStatus) -> Result<i64> {
@@ -539,14 +567,23 @@ impl<S: Serializer, F: SqlFlavor> SqlAckQueue<S, F> {
 
     fn count_where(&self, clause: &str, value: i64) -> Result<i64> {
         let conn = self.core.getter();
-        let sql = format!("SELECT COUNT(_id) FROM {} WHERE {clause}", self.table_name());
+        let sql = format!(
+            "SELECT COUNT(_id) FROM {} WHERE {clause}",
+            self.table_name()
+        );
         let n: i64 = conn.query_row(&sql, params![value], |r| r.get(0))?;
         Ok(n)
     }
 
     /// Python's `get()`: poll `pop` until a row arrives or the deadline passes.
-    fn fetch(&self, id: Option<i64>, next_in_order: bool, deadline: Option<Instant>) -> Result<Row> {
-        self.core.get_blocking(deadline, || self.pop_row(id, next_in_order))
+    fn fetch(
+        &self,
+        id: Option<i64>,
+        next_in_order: bool,
+        deadline: Option<Instant>,
+    ) -> Result<Row> {
+        self.core
+            .get_blocking(deadline, || self.pop_row(id, next_in_order))
     }
 
     /// Python's `_pop`: select, mark `unack`, remember the value.
@@ -555,7 +592,10 @@ impl<S: Serializer, F: SqlFlavor> SqlAckQueue<S, F> {
         let row = self.select(id, next_in_order)?;
         if let Some((id, data, ts)) = row {
             self.mark(id, AckStatus::Unack)?;
-            self.unack_cache.lock().unwrap_or_else(crate::sqlbase::poison).insert(id, data.clone());
+            self.unack_cache
+                .lock()
+                .unwrap_or_else(crate::sqlbase::poison)
+                .insert(id, data.clone());
             self.core.add_total(-1);
             return Ok(Some((id, data, ts)));
         }
@@ -600,7 +640,11 @@ impl<S: Serializer, F: SqlFlavor> SqlAckQueue<S, F> {
     /// First available row strictly after `rowid` in queue order.
     fn select_next(&self, rowid: i64) -> Result<Option<Row>> {
         let conn = self.core.getter();
-        let (cmp, order) = if F::REVERSE { ("<", "DESC") } else { (">", "ASC") };
+        let (cmp, order) = if F::REVERSE {
+            ("<", "DESC")
+        } else {
+            (">", "ASC")
+        };
         let sql = format!(
             "SELECT _id, data, timestamp, status FROM {} WHERE _id {cmp} ? AND status < {} \
              ORDER BY _id {order} LIMIT 1",
@@ -612,14 +656,19 @@ impl<S: Serializer, F: SqlFlavor> SqlAckQueue<S, F> {
 
     fn mark(&self, id: i64, status: AckStatus) -> Result<()> {
         let sql = format!("UPDATE {} SET status = ? WHERE _id = ?", self.table_name());
-        self.core.putter().execute(&sql, params![status.as_i64(), id])?;
+        self.core
+            .putter()
+            .execute(&sql, params![status.as_i64(), id])?;
         Ok(())
     }
 
     fn settle(&self, pqid: i64, status: AckStatus, requeue: bool) -> Result<Option<i64>> {
         let _action = self.core.action();
         self.mark(pqid, status)?;
-        self.unack_cache.lock().unwrap_or_else(crate::sqlbase::poison).remove(&pqid);
+        self.unack_cache
+            .lock()
+            .unwrap_or_else(crate::sqlbase::poison)
+            .remove(&pqid);
         if requeue {
             self.core.add_total(1);
             self.core.notify_put();
@@ -627,17 +676,28 @@ impl<S: Serializer, F: SqlFlavor> SqlAckQueue<S, F> {
         Ok(Some(pqid))
     }
 
-    fn settle_value<T: ?Sized + Serialize>(&self, item: &T, status: AckStatus, requeue: bool) -> Result<Option<i64>> {
+    fn settle_value<T: ?Sized + Serialize>(
+        &self,
+        item: &T,
+        status: AckStatus,
+        requeue: bool,
+    ) -> Result<Option<i64>> {
         let needle = self.serializer.dumps(item)?;
         let _action = self.core.action();
         let found = {
-            let cache = self.unack_cache.lock().unwrap_or_else(crate::sqlbase::poison);
+            let cache = self
+                .unack_cache
+                .lock()
+                .unwrap_or_else(crate::sqlbase::poison);
             cache.iter().find(|(_, v)| **v == needle).map(|(k, _)| *k)
         };
         match found {
             Some(pqid) => {
                 self.mark(pqid, status)?;
-                self.unack_cache.lock().unwrap_or_else(crate::sqlbase::poison).remove(&pqid);
+                self.unack_cache
+                    .lock()
+                    .unwrap_or_else(crate::sqlbase::poison)
+                    .remove(&pqid);
                 if requeue {
                     self.core.add_total(1);
                     self.core.notify_put();

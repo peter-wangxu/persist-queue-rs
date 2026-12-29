@@ -17,7 +17,11 @@ fn main() -> Result<(), persist_queue::Error> {
     println!("queue snapshot = {:?}", q.queue::<String>()?);
 
     // Deferred deletion: rows stay until task_done.
-    let q = SQLiteQueue::builder(&dir).name("deferred").unwrap().auto_commit(false).build()?;
+    let q = SQLiteQueue::builder(&dir)
+        .name("deferred")
+        .unwrap()
+        .auto_commit(false)
+        .build()?;
     q.put(&1)?;
     q.put(&2)?;
     assert_eq!(q.get::<i32>()?, 1);

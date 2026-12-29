@@ -11,9 +11,7 @@ use serde::Serialize;
 
 use crate::error::Result;
 use crate::serializers::{DefaultSerializer, DeserializeOwned, Serializer};
-use crate::sqlbase::{
-    now_timestamp, optional, PriorityEntry, RawItem, SqlCore, SQLiteBase,
-};
+use crate::sqlbase::{now_timestamp, optional, PriorityEntry, RawItem, SQLiteBase, SqlCore};
 
 type Row = (i64, Vec<u8>, f64);
 
@@ -33,7 +31,10 @@ pub struct PriorityQueueBuilder<S: Serializer = DefaultSerializer> {
 impl<S: Serializer> PriorityQueueBuilder<S> {
     /// Start from `path` with the Python defaults and `serializer`.
     pub fn with_serializer(path: impl Into<std::path::PathBuf>, serializer: S) -> Self {
-        PriorityQueueBuilder { base: SQLiteBase::new(path), serializer }
+        PriorityQueueBuilder {
+            base: SQLiteBase::new(path),
+            serializer,
+        }
     }
 
     /// Table-name suffix (Python `name='default'`).
@@ -68,7 +69,10 @@ impl<S: Serializer> PriorityQueueBuilder<S> {
 
     /// Use a different serializer.
     pub fn serializer<S2: Serializer>(self, serializer: S2) -> PriorityQueueBuilder<S2> {
-        PriorityQueueBuilder { base: self.base, serializer }
+        PriorityQueueBuilder {
+            base: self.base,
+            serializer,
+        }
     }
 
     /// Open (or create) the database and the queue table.
@@ -110,7 +114,11 @@ impl<S: Serializer> PriorityQueue<S> {
              data BLOB, timestamp FLOAT, priority INTEGER)",
             base.table_name(Self::TABLE)
         );
-        let q = PriorityQueue { core: SqlCore::open(&base, &create)?, base, serializer };
+        let q = PriorityQueue {
+            core: SqlCore::open(&base, &create)?,
+            base,
+            serializer,
+        };
         if !q.base.auto_commit() {
             let head = q.select_head()?;
             q.core.set_cursor(head.map_or(0, |(id, _, _)| id - 1));
@@ -271,7 +279,11 @@ impl<S: Serializer> PriorityQueue<S> {
     }
 
     fn to_raw<T: DeserializeOwned>(&self, row: Row) -> Result<RawItem<T>> {
-        Ok(RawItem { pqid: row.0, timestamp: row.2, data: self.serializer.loads(&row.1)? })
+        Ok(RawItem {
+            pqid: row.0,
+            timestamp: row.2,
+            data: self.serializer.loads(&row.1)?,
+        })
     }
 
     fn pop_row(&self, rowid: Option<i64>) -> Result<Option<Row>> {
@@ -317,7 +329,10 @@ impl<S: Serializer> PriorityQueue<S> {
 
     fn select_by_id(&self, id: i64) -> Result<Option<Row>> {
         let conn = self.core.getter();
-        let sql = format!("SELECT _id, data, timestamp FROM {} WHERE _id = ?", self.table_name());
+        let sql = format!(
+            "SELECT _id, data, timestamp FROM {} WHERE _id = ?",
+            self.table_name()
+        );
         optional(conn.query_row(&sql, params![id], row_to_tuple))
     }
 

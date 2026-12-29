@@ -36,7 +36,11 @@ fn main() -> Result<(), Error> {
 
     // Reopen: the items that were not task_done'd are still there.
     let q = Queue::new(&dir)?;
-    println!("after reopen: {} items, head = {:?}", q.len(), q.info().head);
+    println!(
+        "after reopen: {} items, head = {:?}",
+        q.len(),
+        q.info().head
+    );
     while let Ok(item) = q.try_get::<String>() {
         q.task_done()?;
         println!("drained {item}");
