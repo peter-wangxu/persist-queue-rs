@@ -209,7 +209,8 @@ impl<S: Serializer> MySQLQueue<S> {
         };
         if !q.auto_commit {
             let head = q.select_head()?;
-            q.cursor.store(head.map_or(0, |(id, _, _)| id - 1), Ordering::Relaxed);
+            q.cursor
+                .store(head.map_or(0, |(id, _, _)| id - 1), Ordering::Relaxed);
         }
         let n = q.count()?;
         q.total.store(n, Ordering::Relaxed);
@@ -232,13 +233,6 @@ impl<S: Serializer> MySQLQueue<S> {
         let mut conn = self.conn()?;
         conn.exec_drop(insert_sql(&self.table), (data, now_timestamp()))?;
         let id = conn.last_insert_id() as i64;
-        if !self.auto_commit {
-            // MySQL sessions are in autocommit mode by default; mirror
-            // Python's deferred commit by keeping the row in a transaction
-            // is not possible across pooled connections, so commit at once
-            // and let `task_done` be the durability barrier for `get`s.
-            conn.exec_drop("COMMIT", ())?;
-        }
         self.total.fetch_add(1, Ordering::Relaxed);
         self.notify_put();
         Ok(id)
@@ -292,7 +286,8 @@ impl<S: Serializer> MySQLQueue<S> {
     /// Replace the data of row `id`.
     pub fn update<T: ?Sized + Serialize>(&self, id: i64, item: &T) -> Result<i64> {
         let data = self.serializer.dumps(item)?;
-        self.conn()?.exec_drop(update_sql(&self.table), (data, id))?;
+        self.conn()?
+            .exec_drop(update_sql(&self.table), (data, id))?;
         Ok(id)
     }
 
@@ -305,7 +300,8 @@ impl<S: Serializer> MySQLQueue<S> {
     pub fn task_done(&self) -> Result<()> {
         if !self.auto_commit {
             let cursor = self.cursor();
-            self.conn()?.exec_drop(delete_sql(&self.table, "<="), (cursor,))?;
+            self.conn()?
+                .exec_drop(delete_sql(&self.table, "<="), (cursor,))?;
         }
         Ok(())
     }
@@ -313,11 +309,15 @@ impl<S: Serializer> MySQLQueue<S> {
     /// Snapshot of every row still in the table, in insertion order.
     pub fn queue<T: DeserializeOwned>(&self) -> Result<Vec<QueueEntry<T>>> {
         let mut conn = self.conn()?;
-        let rows: Vec<(i64, Vec<u8>, f64)> = conn
-            .query(format!("SELECT _id, data, timestamp FROM {}", self.table))?;
+        let rows: Vec<(i64, Vec<u8>, f64)> =
+            conn.query(format!("SELECT _id, data, timestamp FROM {}", self.table))?;
         let mut out = Vec::with_capacity(rows.len());
         for (id, data, timestamp) in rows {
-            out.push(QueueEntry { id, timestamp, data: self.serializer.loads(&data)? });
+            out.push(QueueEntry {
+                id,
+                timestamp,
+                data: self.serializer.loads(&data)?,
+            });
         }
         Ok(out)
     }
@@ -366,7 +366,10 @@ impl<S: Serializer> MySQLQueue<S> {
                 }
             };
             let gen = self.put_gen.lock().unwrap_or_else(crate::sqlbase::poison);
-            let (gen, _) = self.put_event.wait_timeout(gen, wait).unwrap_or_else(crate::sqlbase::poison);
+            let (gen, _) = self
+                .put_event
+                .wait_timeout(gen, wait)
+                .unwrap_or_else(crate::sqlbase::poison);
             drop(gen);
         }
     }
@@ -391,7 +394,11 @@ impl<S: Serializer> MySQLQueue<S> {
             self.cursor.store(id, Ordering::Relaxed);
         }
         self.total.fetch_sub(1, Ordering::Relaxed);
-        Ok(Some(RawItem { pqid: id, timestamp, data: self.serializer.loads(&data)? }))
+        Ok(Some(RawItem {
+            pqid: id,
+            timestamp,
+            data: self.serializer.loads(&data)?,
+        }))
     }
 
     fn select_head(&self) -> Result<Option<(i64, Vec<u8>, f64)>> {
